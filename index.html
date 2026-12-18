@@ -2873,22 +2873,35 @@ if (typeof module !== 'undefined') module.exports = Core;
       rd.onload = function () {
         var d; try { d = JSON.parse(String(rd.result)); } catch (e) { d = null; }
         if (!d || d.type !== 'debut-trainer-puzzles' || !Array.isArray(d.list)) { toast('Это не файл с задачами.'); return; }
-        var have = {}, n = 0; pz.list.forEach(function (p) { have[p.id] = 1; });
-        d.list.forEach(function (p) {
-          if (!p || !p.id || have[p.id] || !p.fen || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(p.best || '')) return;
-          try { if (!new Chess(p.fen).move({ from: p.best.slice(0, 2), to: p.best.slice(2, 4), promotion: p.best[4] || 'q' })) return; } catch (e) { return; }
-          pz.list.push({ id: String(p.id), fen: p.fen, best: p.best, bestSan: String(p.bestSan || ''), played: String(p.played || ''),
-            side: p.side === 'b' ? 'b' : 'w', kind: p.kind === 'missed' ? 'missed' : 'blunder', loss: +p.loss || 0, opp: String(p.opp || ''),
-            url: String(p.url || ''), date: String(p.date || ''), move: +p.move || 0, streak: 0, due: 0, tries: 0 });
-          have[p.id] = 1; n++;
-        });
-        pzSave(); renderHome();
+        var n = pzMerge(d.list); renderHome();
         toast(n ? 'Добавлено задач: ' + n : 'Новых задач в файле нет.');
       };
       rd.readAsText(f, 'utf-8');
     });
     inp.click();
   }
+  function pzMerge(list) {
+    var have = {}, n = 0; pz.list.forEach(function (p) { have[p.id] = 1; });
+    list.forEach(function (p) {
+      if (!p || !p.id || have[p.id] || !p.fen || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(p.best || '')) return;
+      try { if (!new Chess(p.fen).move({ from: p.best.slice(0, 2), to: p.best.slice(2, 4), promotion: p.best[4] || 'q' })) return; } catch (e) { return; }
+      pz.list.push({ id: String(p.id), fen: p.fen, best: p.best, bestSan: String(p.bestSan || ''), played: String(p.played || ''),
+        side: p.side === 'b' ? 'b' : 'w', kind: p.kind === 'missed' ? 'missed' : 'blunder', loss: +p.loss || 0, opp: String(p.opp || ''),
+        url: String(p.url || ''), date: String(p.date || ''), move: +p.move || 0, streak: 0, due: 0, tries: 0 });
+      have[p.id] = 1; n++;
+    });
+    if (n) pzSave();
+    return n;
+  }
+  // Задачи с сайта: zadachi.json рядом со страницей (GitHub Pages). Новые задачи добавляются сами при каждом запуске.
+  (function pzAutoLoad() {
+    if (!/^https?:$/.test(location.protocol)) return;
+    fetch('zadachi.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      if (!d || d.type !== 'debut-trainer-puzzles' || !Array.isArray(d.list)) return;
+      var n = pzMerge(d.list);
+      if (n) { toast('Новых задач из ваших партий: ' + n); if (homeGroup === 'puzzles' || !homeGroup) renderHome(); }
+    }).catch(function () {});
+  })();
   function puzzleHtml() {
     var p = pzCur; if (!p) return puzzlesPageHtml();
     var side = p.side === 'w' ? 'белыми' : 'чёрными', marks = {};
