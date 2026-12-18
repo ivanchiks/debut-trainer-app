@@ -2860,7 +2860,34 @@ if (typeof module !== 'undefined') module.exports = Core;
       h += '<button class="primary" data-pz="batch"' + (batchRun ? ' disabled' : '') + '>' + (batchRun ? 'Stockfish работает…' : 'Разобрать 10 партий и найти ошибки') + '</button>';
       if (batchRun && anRun) h += '<div class="lp-bar an-bar"><i style="width:' + Math.round(anRun.i / anRun.total * 100) + '%"></i></div>';
     }
+    h += '<h2 class="home-h2">Задачи из файла</h2><p class="home-lead">Готовый набор задач из ваших партий (файл .json). Задачи добавятся к вашим, прогресс не пропадёт.</p>' +
+      '<button data-pz="import">📂 Загрузить задачи из файла</button>';
     return h + '</div>';
+  }
+  // Импорт набора задач из файла: {type:'debut-trainer-puzzles', list:[…]}. Уже имеющиеся задачи не трогаем.
+  function pzImport() {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.addEventListener('change', function () {
+      var f = inp.files[0]; if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        var d; try { d = JSON.parse(String(rd.result)); } catch (e) { d = null; }
+        if (!d || d.type !== 'debut-trainer-puzzles' || !Array.isArray(d.list)) { toast('Это не файл с задачами.'); return; }
+        var have = {}, n = 0; pz.list.forEach(function (p) { have[p.id] = 1; });
+        d.list.forEach(function (p) {
+          if (!p || !p.id || have[p.id] || !p.fen || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(p.best || '')) return;
+          try { if (!new Chess(p.fen).move({ from: p.best.slice(0, 2), to: p.best.slice(2, 4), promotion: p.best[4] || 'q' })) return; } catch (e) { return; }
+          pz.list.push({ id: String(p.id), fen: p.fen, best: p.best, bestSan: String(p.bestSan || ''), played: String(p.played || ''),
+            side: p.side === 'b' ? 'b' : 'w', kind: p.kind === 'missed' ? 'missed' : 'blunder', loss: +p.loss || 0, opp: String(p.opp || ''),
+            url: String(p.url || ''), date: String(p.date || ''), move: +p.move || 0, streak: 0, due: 0, tries: 0 });
+          have[p.id] = 1; n++;
+        });
+        pzSave(); renderHome();
+        toast(n ? 'Добавлено задач: ' + n : 'Новых задач в файле нет.');
+      };
+      rd.readAsText(f, 'utf-8');
+    });
+    inp.click();
   }
   function puzzleHtml() {
     var p = pzCur; if (!p) return puzzlesPageHtml();
@@ -2934,6 +2961,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if ((d = t.getAttribute('data-pz'))) {
       if (d === 'start' || d === 'next') pzStart();
       else if (d === 'batch') { analyzeBatch(10); renderHome(); }
+      else if (d === 'import') pzImport();
       else if (d === 'hint' && pzCur) { pzMarks = {}; pzMarks[pzCur.best.slice(0, 2)] = 'hint'; pzMsg = 'Подсказка: ходит фигура на синей клетке.'; if (pzState === 'ask') { pzGrade(false); pzState = 'wrong'; } renderHome(); }
       else if (d === 'show' && pzCur) { if (pzState === 'ask') pzGrade(false); pzState = 'shown'; pzAfter = (function () { var c2 = new Chess(pzCur.fen); c2.move({ from: pzCur.best.slice(0, 2), to: pzCur.best.slice(2, 4), promotion: pzCur.best[4] || 'q' }); return c2.fen(); })(); pzMarks = {}; pzMarks[pzCur.best.slice(0, 2)] = 'hint'; pzMarks[pzCur.best.slice(2, 4)] = 'hint'; pzMsg = 'Ответ: <b>' + esc(pzCur.bestSan) + '</b>. В партии вы сыграли ' + esc(pzCur.played) + '. Задача вернётся позже.'; renderHome(); }
       return true;
