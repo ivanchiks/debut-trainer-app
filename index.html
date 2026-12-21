@@ -560,6 +560,7 @@ body.drawer-open .lib-tabs { display: none; }
 [StudyName "Белые: репертуар 1.e4"]
 [ChapterName "★ 11. Скандинавская 1...d5 2.exd5 Qxd5"]
 [Opening "Скандинавская защита"]
+[AlsoIn "Ранний ферзь чёрных: наказываем"]
 [Orientation "white"]
 
 1. e4 d5 { Скандинавская. Берите пешку. } 2. exd5 Qxd5 { Нападите конём на ферзя: развитие с темпом. } 3. Nc3 Qa5 ( 3... Qd6 4. d4 Nf6 5. Nf3 a6 6. g3 { Слон пойдёт на g2. } ) ( 3... Qd8 4. d4 Nf6 5. Nf3 Bg4 6. h3 Bh5 7. g4 Bg6 8. Ne5 ) ( 3... Qe6+ { Шах. Закройтесь слоном. } 4. Be2 Nf6 5. Nf3 Qd6 6. d4 { Ферзь чёрных ходит в третий раз, белые развиваются. } ) ( 3... Qe5+ 4. Be2 c6 5. Nf3 Qc7 6. d4 ) { Центр: d4. } 4. d4 Nf6 5. Nf3 c6 { Слон на c4. } 6. Bc4 Bf5 { Слон d2 убирает связку с коня c3. } 7. Bd2 e6 8. Qe2 Bb4 { Длинная рокировка: король уходит, ладья встаёт на d1. } 9. O-O-O Nbd7 10. a3 { Белые атакуют, у них лучшее развитие. } *
@@ -678,6 +679,7 @@ body.drawer-open .lib-tabs { display: none; }
 [StudyName "Белые: репертуар 1.e4"]
 [ChapterName "★ 16ж. Шотландская: 4...Nf6 и 4...Qh4"]
 [Opening "Шотландская партия"]
+[AlsoIn "Ранний ферзь чёрных: наказываем"]
 [Mine "chess.com"]
 [Orientation "white"]
 
@@ -1534,7 +1536,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     var all = allChapters(); if (!all.length) return;
     if (S && S.mode === 'mix') { startMix(); return; }
     if (S && S.mode === 'review') { nextCard(); return; }
-    var g = S && S.chapter.group;
+    var g = S && chGroup(S.chapter);
     if (g) {
       var j = g.chapters.indexOf(S.chapter);
       if (j >= 0 && j < g.chapters.length - 1) { startChapter(g.chapters[j + 1], 'lesson'); return; }
@@ -1800,7 +1802,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       title.textContent = 'Повторение';
       sub.textContent = S.chapter.course.name + ' · ' + S.chapter.name;
     } else {
-      var pn = parseName(S.chapter.name), g = S.chapter.group;
+      var pn = parseName(S.chapter.name), g = chGroup(S.chapter);
       var t = pn.sub && g && pn.title.indexOf(g.name.split(' ')[0]) === 0 ? pn.sub : pn.title + (pn.sub ? ': ' + pn.sub : '');
       title.innerHTML = (g ? '<button class="ch-back" data-back-group="1">← ' + esc(g.name) + '</button>' +
         '<span class="ch-lesson">Урок ' + (g.chapters.indexOf(S.chapter) + 1) + ' из ' + g.chapters.length + '</span>' : '') +
@@ -2391,6 +2393,11 @@ if (typeof module !== 'undefined') module.exports = Core;
   // ---------- Главный экран: карточки дебютов ----------
   // Группа = дебют (заголовок [Opening] в PGN, иначе название главы до двоеточия).
   var homeGroup = null; // открытая карточка (ключ группы) или null = все дебюты
+  // Раздел урока: тот, из которого его открыли, иначе основной
+  function chGroup(ch) {
+    var hg = homeGroup && homeGroup.indexOf('|') > 0 ? groupByKey(homeGroup) : null;
+    return hg && hg.chapters.indexOf(ch) >= 0 ? hg : (allGroups(), ch.group);
+  }
   function groupName(ch) { return ch.headers.Opening || parseName(ch.name).title; }
   function courseGroups(course) {
     var gs = [], by = {};
@@ -2398,6 +2405,12 @@ if (typeof module !== 'undefined') module.exports = Core;
       var name = groupName(ch), key = course.id + '|' + name;
       if (!by[key]) { by[key] = { key: key, name: name, course: course, side: ch.orientation, chapters: [] }; gs.push(by[key]); }
       by[key].chapters.push(ch); ch.group = by[key];
+      // [AlsoIn "Раздел"] — урок показывается и во втором разделе (прогресс общий)
+      (ch.headers.AlsoIn || '').split(';').map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (n2) {
+        var k2 = course.id + '|' + n2;
+        if (!by[k2]) { by[k2] = { key: k2, name: n2, course: course, side: ch.orientation, chapters: [] }; gs.push(by[k2]); }
+        if (by[k2].chapters.indexOf(ch) < 0) by[k2].chapters.push(ch);
+      });
     });
     // дебюты «по вашим партиям» ставим сразу после первого
     var mine = function (g) { return g.chapters.some(function (c) { return !!c.headers.Mine; }); };
@@ -2560,7 +2573,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     if ((d = t.getAttribute('data-group'))) { showHome(d); }
   });
   $('chTitle').addEventListener('click', function (e) {
-    if (e.target.closest('[data-back-group]') && S && S.chapter.group) showHome(S.chapter.group.key);
+    if (e.target.closest('[data-back-group]') && S && chGroup(S.chapter)) showHome(chGroup(S.chapter).key);
   });
   $('home').addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && e.target.id === 'gmNick') { gmFetch(e.target.value); return; }
@@ -3055,7 +3068,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 
   function closeDrawer() { $('library').classList.remove('open'); document.body.classList.remove('drawer-open'); }
   $('btnCloseLib').addEventListener('click', closeDrawer);
-  $('btnMenu').addEventListener('click', function (e) { e.stopPropagation(); showHome(S && S.chapter && S.chapter.group ? S.chapter.group.key : null); });
+  $('btnMenu').addEventListener('click', function (e) { e.stopPropagation(); showHome(S && S.chapter && chGroup(S.chapter) ? chGroup(S.chapter).key : null); });
   document.addEventListener('click', function (e) {
     var lib = $('library');
     if (lib.classList.contains('open') && !lib.contains(e.target) && e.target !== $('btnMenu')) closeDrawer();
