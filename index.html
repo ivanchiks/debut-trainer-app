@@ -424,7 +424,7 @@ body.drawer-open .lib-tabs { display: none; }
 <dialog id="dlgSettings">
   <h2>Настройки</h2>
   <label>Ответы соперника в «Закреплении» и «Повторении»
-    <select id="setOpp"><option value="random">Случайная ветка из курса</option><option value="main">Только главная линия</option></select>
+    <select id="setOpp"><option value="main">Та же ветка, что в уроке</option><option value="random">Случайная ветка из курса</option></select>
   </label>
   <label>Уровень живого соперника
     <select id="setLevel">
@@ -1808,13 +1808,16 @@ if (typeof module !== 'undefined') module.exports = Core;
   // ---------- Хранилище ----------
   function defaults() {
     return { v: 1, courses: [], progress: {}, cards: {}, selected: {}, collapsed: {}, last: null, sampleRemoved: false,
-      settings: { opp: 'random', level: 0, side: 'errors', newPerDay: 20, delay: 500, theme: 'auto' },
+      settings: { opp: 'main', level: 0, side: 'errors', newPerDay: 20, delay: 500, theme: 'auto' },
       stats: { day: 0, reviewed: 0, errors: 0, newDone: 0 } };
   }
   function normalize(d) {
     var base = defaults();
     if (!d || typeof d !== 'object') return base;
     Object.keys(base).forEach(function (k) { if (d[k] === undefined) d[k] = base[k]; });
+    // 27.12.2026: закрепление идёт по ветке урока; прежнее «random» по умолчанию один раз меняем на «main»
+    if (d.settings && !d.oppFollowsLesson) d.settings.opp = 'main';
+    d.oppFollowsLesson = true;
     d.settings = Object.assign(base.settings, d.settings || {});
     d.settings.level = Core.normalizeLevel(d.settings.level);
     d.stats = Object.assign(base.stats, d.stats || {});
@@ -3036,7 +3039,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       (next ? '<div class="op-prog"><div class="lp-bar"><i style="width:' + Math.round(st.done / st.total * 100) + '%"></i></div><span>Выучено ' + st.done + ' из ' + lessonsWord(st.total) + '</span></div>' +
       '<button class="primary gp-go" data-start="' + next.id + '">' + (st.started ? 'Продолжить' : 'Начать') + ': урок ' + (g.chapters.indexOf(next) + 1) + ' →</button>' : '') +
       liveBtn(g) +
-      '<p class="gp-how"><b>Урок</b>: тренер ведёт и подсказывает. <b>Закрепление</b>: вы играете сами, соперник отвечает по-разному.</p>' +
+      '<p class="gp-how"><b>Урок</b>: тренер ведёт и подсказывает. <b>Закрепление</b>: та же ветка, что в уроке, но без подсказок.</p>' +
       '</div></div><ol class="gp-list">';
     g.chapters.forEach(function (ch, i) {
       var pn = parseName(ch.name), s = chStatus(ch);
